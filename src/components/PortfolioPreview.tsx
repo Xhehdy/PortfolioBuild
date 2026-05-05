@@ -1,25 +1,20 @@
-import React, { useMemo } from 'react';
-import { usePortfolioStore } from '@/store/usePortfolioStore';
-import { getTemplateById } from '@/templates/registry';
-import { Card } from '@/components/ui/card';
+import React from 'react';
 
-const PortfolioPreview: React.FC = () => {
-  const { data, activeTemplate } = usePortfolioStore();
+type PortfolioPreviewProps = {
+  htmlContent: string;
+};
 
-  const htmlContent = useMemo(() => {
-    return getTemplateById(activeTemplate).render(data);
-  }, [data, activeTemplate]);
-
+const PortfolioPreview: React.FC<PortfolioPreviewProps> = ({ htmlContent }) => {
   return (
-    <Card className="h-full flex-1 bg-white rounded-xl overflow-hidden shadow-2xl relative border-none">
+    <div className="h-full overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-[0_28px_90px_rgba(15,23,42,0.10)]">
       <iframe
         title="Portfolio Preview"
         srcDoc={htmlContent}
         sandbox=""
         referrerPolicy="no-referrer"
-        className="w-full h-full border-none"
+        className="h-full w-full border-none bg-white"
       />
-    </Card>
+    </div>
   );
 };
 

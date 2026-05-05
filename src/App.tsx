@@ -1,18 +1,32 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Sparkles,
-  Layout,
+  ArrowLeft,
+  BadgeCheck,
   Briefcase,
-  Mail,
-  Phone,
-  MapPin,
+  Check,
+  CirclePlus,
+  Code2,
+  Copy,
   Download,
-  Plus,
-  X,
-  ChevronRight,
-  Zap,
+  Eye,
+  FileCode2,
   Globe,
-  Lock,
+  Layout,
+  Maximize2,
+  Mic,
+  Monitor,
+  PanelRight,
+  RefreshCw,
+  Send,
+  Settings,
+  Share2,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+  Tablet,
+  UploadCloud,
+  Wand2,
+  X,
 } from 'lucide-react';
 import { FEATURE_KEYS, featureIsEnabled, type FeatureKey } from '@/config/features';
 import { generatePortfolioCopy, generateSiteProject } from '@/lib/api';
@@ -22,17 +36,30 @@ import PortfolioPreview from '@/components/PortfolioPreview';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Badge } from '@/components/ui/badge';
-import { portfolioTemplates } from '@/templates/registry';
+import { getTemplateById, portfolioTemplates } from '@/templates/registry';
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
 
 type PreviewDevice = 'desktop' | 'tablet' | 'mobile';
+type WorkspaceTab = 'preview' | 'code';
 
-const DEFAULT_SITE_PROMPT = 'Build a portfolio website for a makeup artist in Lagos with a premium, clean, trustworthy style.';
+const DEFAULT_SITE_PROMPT = 'Build a portfolio website for a makeup artist in Lagos with a polished, clean, trustworthy style.';
+
+const deviceControls: Array<{ id: PreviewDevice; label: string; width: string; icon: typeof Monitor }> = [
+  { id: 'desktop', label: 'Desktop', width: '100%', icon: Monitor },
+  { id: 'tablet', label: 'Tablet', width: '820px', icon: Tablet },
+  { id: 'mobile', label: 'Mobile', width: '390px', icon: Smartphone },
+];
+
+const promptChips = [
+  'Create a stronger hero',
+  'Add testimonials section',
+  'Refine colors',
+  'Improve services copy',
+];
 
 const createExportName = (businessName: string) => {
   const slug = businessName
@@ -58,13 +85,60 @@ const splitHtmlForZip = (html: string) => {
   };
 };
 
+const titleCase = (value: string) => {
+  return value
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => `${word.charAt(0).toUpperCase()}${word.slice(1).toLowerCase()}`)
+    .join(' ');
+};
+
+const inferBusinessName = (prompt: string) => {
+  const match = prompt.match(/(?:for|about)\s+(?:a|an|the)?\s*([^,.]+)/i);
+  const rawName = match?.[1] || prompt;
+  const cleaned = rawName
+    .replace(/\b(in|with|that|who|for|website|portfolio|business)\b.*$/i, '')
+    .replace(/[^a-zA-Z0-9\s]/g, ' ')
+    .trim();
+
+  return titleCase(cleaned || 'New Portfolio');
+};
+
+const createLocalSiteDraft = (prompt: string) => {
+  const businessName = inferBusinessName(prompt);
+  const lowerPrompt = prompt.toLowerCase();
+  const isBeauty = /makeup|beauty|salon|hair|lash|skin/.test(lowerPrompt);
+  const isTech = /developer|software|tech|web|app|designer|studio/.test(lowerPrompt);
+  const isFood = /food|restaurant|chef|catering|bakery/.test(lowerPrompt);
+
+  const services = isBeauty
+    ? ['Bridal Makeup', 'Photoshoot Glam', 'Beauty Consultation']
+    : isTech
+      ? ['Website Design', 'Product Strategy', 'Brand Systems']
+      : isFood
+        ? ['Private Catering', 'Event Menus', 'Custom Orders']
+        : ['Creative Direction', 'Client Services', 'Project Delivery'];
+
+  const themeColor = isBeauty ? '#d9468f' : isFood ? '#d97706' : isTech ? '#2563eb' : '#6366f1';
+
+  return {
+    businessName,
+    tagline: 'A polished digital presence built to stand out.',
+    description: `${businessName} helps clients create a confident first impression with clear services, thoughtful presentation, and a professional online presence.`,
+    services,
+    email: 'hello@example.com',
+    phone: '+234 000 000 0000',
+    location: lowerPrompt.includes('lagos') ? 'Lagos, Nigeria' : 'Nigeria',
+    themeColor,
+  };
+};
+
 function App() {
   const {
     data,
     activeTemplate,
     entitlements,
     isEntitlementsLoading,
-    entitlementError,
     updateData,
     replaceServices,
     addService,
@@ -79,20 +153,22 @@ function App() {
   const [sitePrompt, setSitePrompt] = useState(DEFAULT_SITE_PROMPT);
   const [siteGenerationError, setSiteGenerationError] = useState<string | null>(null);
   const [previewDevice, setPreviewDevice] = useState<PreviewDevice>('desktop');
+  const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('preview');
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [sharedLink, setSharedLink] = useState(false);
+
   const canUseFeature = (feature: FeatureKey) => featureIsEnabled(entitlements, feature);
-  const canUseDevicePreview = canUseFeature(FEATURE_KEYS.previewDeviceControls);
   const templatesWithAccess = useMemo(() => (
     portfolioTemplates.map((template) => ({
       ...template,
       enabled: featureIsEnabled(entitlements, template.gate),
     }))
   ), [entitlements]);
+  const visibleTemplates = templatesWithAccess.filter((template) => template.enabled);
   const activeTemplateLabel = portfolioTemplates.find((template) => template.id === activeTemplate)?.name || activeTemplate;
-  const previewWidthClass = canUseDevicePreview && previewDevice !== 'desktop'
-    ? previewDevice === 'tablet'
-      ? 'max-w-[820px]'
-      : 'max-w-[390px]'
-    : 'max-w-none';
+  const generatedHtml = useMemo(() => getTemplateById(activeTemplate).render(data), [activeTemplate, data]);
+  const exportName = createExportName(data.businessName);
+  const activeDevice = deviceControls.find((device) => device.id === previewDevice) || deviceControls[0];
 
   useEffect(() => {
     loadEntitlements();
@@ -119,14 +195,9 @@ function App() {
   };
 
   const downloadPortfolio = async () => {
-    const iframe = document.querySelector('iframe');
-    if (!iframe?.srcdoc) return;
-
-    const exportName = createExportName(data.businessName);
-
     if (canUseFeature(FEATURE_KEYS.exportZip)) {
       const zip = new JSZip();
-      const { html, css } = splitHtmlForZip(iframe.srcdoc);
+      const { html, css } = splitHtmlForZip(generatedHtml);
 
       zip.file('index.html', html);
       if (css) zip.file('styles.css', css);
@@ -136,7 +207,7 @@ function App() {
       saveAs(content, `${exportName}.zip`);
     } else if (canUseFeature(FEATURE_KEYS.exportHtml)) {
       const element = document.createElement('a');
-      const file = new Blob([iframe.srcdoc], { type: 'text/html' });
+      const file = new Blob([generatedHtml], { type: 'text/html' });
       element.href = URL.createObjectURL(file);
       element.download = `${exportName}.html`;
       document.body.appendChild(element);
@@ -146,19 +217,36 @@ function App() {
     }
   };
 
+  const copyGeneratedCode = async () => {
+    await navigator.clipboard.writeText(generatedHtml);
+    setCopiedCode(true);
+    window.setTimeout(() => setCopiedCode(false), 1400);
+  };
+
+  const copyShareLink = async () => {
+    await navigator.clipboard.writeText(window.location.href);
+    setSharedLink(true);
+    window.setTimeout(() => setSharedLink(false), 1400);
+  };
+
   const handleGenerateCopy = async () => {
     if (!data.businessName) {
       alert('Please enter a Business Name first.');
       return;
     }
 
-    if (!canUseFeature(FEATURE_KEYS.aiCopyGeneration)) {
-      alert('AI generation is a Pro upgrade.');
-      return;
-    }
-
     setIsGeneratingCopy(true);
     try {
+      if (!canUseFeature(FEATURE_KEYS.aiCopyGeneration)) {
+        const localDraft = createLocalSiteDraft(data.businessName);
+        updateData({
+          tagline: localDraft.tagline,
+          description: localDraft.description,
+        });
+        replaceServices(localDraft.services);
+        return;
+      }
+
       const result = await generatePortfolioCopy(data.businessName);
 
       updateData({
@@ -185,15 +273,17 @@ function App() {
       return;
     }
 
-    if (!canUseFeature(FEATURE_KEYS.aiCopyGeneration)) {
-      setSiteGenerationError('Prompt-to-website generation is a Pro upgrade.');
-      return;
-    }
-
     setIsGeneratingSite(true);
     setSiteGenerationError(null);
 
     try {
+      if (!canUseFeature(FEATURE_KEYS.aiCopyGeneration)) {
+        updateData(createLocalSiteDraft(prompt));
+        setActiveTemplate('modern');
+        setWorkspaceTab('preview');
+        return;
+      }
+
       const siteProject = await generateSiteProject(prompt);
       updateData(siteProjectToBusinessData(siteProject));
 
@@ -201,6 +291,7 @@ function App() {
       if (generatedTemplate && canUseFeature(generatedTemplate.gate)) {
         setActiveTemplate(siteProject.templateId);
       }
+      setWorkspaceTab('preview');
     } catch (error) {
       setSiteGenerationError(error instanceof Error ? error.message : 'Unable to generate the website draft.');
     } finally {
@@ -209,300 +300,287 @@ function App() {
   };
 
   return (
-    <div className="flex h-screen bg-[#020617] text-slate-50 overflow-hidden font-sans">
-      <aside className="w-[420px] border-r border-slate-800 bg-slate-950 flex flex-col shadow-2xl z-20">
-        <div className="p-6 border-b border-slate-800 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center shadow-lg shadow-indigo-500/20">
-              <Sparkles className="text-white w-6 h-6" />
-            </div>
-            <div>
-              <h1 className="font-bold text-lg tracking-tight">Portfoli<span className="text-indigo-400">Gen</span></h1>
-              <p className="text-[10px] text-slate-500 uppercase tracking-widest font-semibold">Master Builder</p>
-            </div>
-          </div>
+    <div className="min-h-screen bg-[#f6f6f3] text-[#242529] antialiased">
+      <div className="flex h-screen flex-col overflow-hidden rounded-none border border-[#dfdfdc] bg-[#fbfbfa] shadow-[0_24px_100px_rgba(15,23,42,0.10)]">
+        <div className="flex h-12 items-center justify-center border-b border-[#e5e5e2] bg-white/85 px-5 text-sm text-[#60646c]">
+          Create, preview, inspect, and export a complete portfolio website from one polished workspace.
         </div>
 
-        <div className="flex-1 overflow-y-auto custom-scrollbar">
-          <Tabs defaultValue="content" className="w-full">
-            <TabsList className="w-full bg-slate-900 border-b border-slate-800 rounded-none h-12">
-              <TabsTrigger value="content" className="flex-1 data-[state=active]:bg-slate-800 rounded-none">Content</TabsTrigger>
-              <TabsTrigger value="design" className="flex-1 data-[state=active]:bg-slate-800 rounded-none">Design</TabsTrigger>
-            </TabsList>
+        <header className="grid h-[72px] grid-cols-[1fr_auto_1fr] items-center border-b border-[#dededb] bg-[#fbfbfa] px-4">
+          <div className="flex items-center gap-3">
+            <Button variant="outline" className="h-10 rounded-2xl border-[#d9d9d6] bg-white px-4 text-[#3c4043] shadow-sm hover:bg-[#f7f7f4]">
+              <ArrowLeft className="h-4 w-4" />
+              Back to start
+            </Button>
+            <Badge variant="outline" className="hidden rounded-full border-[#d9d9d6] bg-white px-3 py-1 text-[#6f747d] md:inline-flex">
+              <ShieldCheck className="mr-1 h-3.5 w-3.5 text-emerald-600" />
+              Ready to export
+            </Badge>
+          </div>
 
-            <TabsContent value="content" className="p-6 space-y-8 animate-in fade-in slide-in-from-left-4 duration-300">
-              <Accordion type="single" collapsible defaultValue="basic" className="space-y-4">
-                <AccordionItem value="basic" className="border-slate-800 bg-slate-900/50 rounded-xl px-4 overflow-hidden">
-                  <AccordionTrigger className="hover:no-underline font-medium py-4">
-                    <div className="flex items-center gap-3">
-                      <Layout className="w-4 h-4 text-indigo-400" />
-                      Basic Information
-                    </div>
+          <div className="text-center">
+            <h1 className="text-[15px] font-semibold text-[#2f3137]">PortfolioBuild Studio</h1>
+            <p className="mt-0.5 text-[11px] text-[#8a8f98]">{activeTemplateLabel} · {exportName}.html</p>
+          </div>
+
+          <div className="flex items-center justify-end gap-2">
+            <Button variant="ghost" className="hidden h-10 rounded-2xl px-3 text-[#42464d] hover:bg-[#efefec] lg:inline-flex">
+              <RefreshCw className="h-4 w-4" />
+              Remix
+            </Button>
+            <Button variant="outline" onClick={copyShareLink} className="h-10 rounded-2xl border-[#d9d9d6] bg-white px-4 text-[#3c4043] shadow-sm hover:bg-[#f7f7f4]">
+              {sharedLink ? <Check className="h-4 w-4 text-emerald-600" /> : <Share2 className="h-4 w-4" />}
+              Share
+            </Button>
+            <Button onClick={downloadPortfolio} className="h-10 rounded-2xl bg-[#202124] px-4 text-white shadow-sm hover:bg-black disabled:opacity-50" disabled={!canUseFeature(FEATURE_KEYS.exportHtml)}>
+              <UploadCloud className="h-4 w-4" />
+              Publish
+            </Button>
+            <Button variant="ghost" size="icon" className="h-10 w-10 rounded-2xl text-[#535861] hover:bg-[#efefec]">
+              <Settings className="h-4 w-4" />
+            </Button>
+          </div>
+        </header>
+
+        <div className="grid min-h-0 flex-1 grid-cols-[minmax(360px,42%)_1fr] bg-[#fbfbfa]">
+          <aside className="flex min-h-0 flex-col border-r border-[#dededb] bg-[#fbfbfa]">
+            <div className="flex h-16 items-center justify-between border-b border-[#ececea] px-5">
+              <div className="flex items-center gap-3">
+                <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#eef3ff] text-[#3b6ff6]">
+                  <Sparkles className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-[#303238]">Builder Assistant</p>
+                  <p className="text-xs text-[#8a8f98]">Prompt, edit fields, then export</p>
+                </div>
+              </div>
+              <Button variant="ghost" size="icon" className="h-9 w-9 rounded-xl hover:bg-[#efefec]">
+                <CirclePlus className="h-4 w-4" />
+              </Button>
+            </div>
+
+            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
+              <div className="rounded-[26px] border border-[#e4e4e1] bg-white p-5 shadow-[0_18px_55px_rgba(15,23,42,0.05)]">
+                <div className="mb-4 flex items-center gap-2 text-xs text-[#7d838d]">
+                  <BadgeCheck className="h-4 w-4 text-[#3b6ff6]" />
+                  Studio draft · Live workspace
+                </div>
+                <div className="space-y-4 text-[15px] leading-7 text-[#373a40]">
+                  <p>
+                    We can build from a prompt, keep the result editable, and preview the generated website like a real app workspace.
+                  </p>
+                  <ol className="list-decimal space-y-3 pl-5">
+                    <li><strong>Preview:</strong> see the generated portfolio in an isolated iframe.</li>
+                    <li><strong>Code:</strong> inspect or copy the exact exported HTML.</li>
+                    <li><strong>Resize:</strong> switch desktop, tablet, and mobile canvas widths.</li>
+                  </ol>
+                  <p>The workspace stays editable, so every generated draft can still be refined by hand before export.</p>
+                </div>
+              </div>
+
+              <div className="rounded-[26px] border border-[#e4e4e1] bg-white p-4 shadow-[0_18px_55px_rgba(15,23,42,0.04)]">
+                <div className="mb-3 flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-semibold text-[#303238]">Prompt-to-website</p>
+                    <p className="text-xs text-[#8a8f98]">Describe the website and generate a clean first draft</p>
+                  </div>
+                  <Badge variant="outline" className="rounded-full border-emerald-200 bg-emerald-50 text-emerald-700">
+                    <Sparkles className="mr-1 h-3 w-3" /> Studio
+                  </Badge>
+                </div>
+                <textarea
+                  value={sitePrompt}
+                  onChange={(event) => setSitePrompt(event.target.value)}
+                  disabled={isGeneratingSite}
+                  className="min-h-28 w-full resize-none rounded-[20px] border border-[#dededb] bg-[#fbfbfa] px-4 py-3 text-sm text-[#303238] outline-none transition focus:border-[#9eb7ff] focus:ring-4 focus:ring-[#dfe8ff] disabled:opacity-65"
+                />
+                {siteGenerationError && <p className="mt-3 text-xs text-rose-500">{siteGenerationError}</p>}
+                <div className="mt-4 grid grid-cols-2 gap-2">
+                  <Button onClick={handleGenerateSite} disabled={isGeneratingSite} className="h-10 rounded-2xl bg-[#202124] text-white hover:bg-black disabled:opacity-50">
+                    <Wand2 className={`h-4 w-4 ${isGeneratingSite ? 'animate-pulse' : ''}`} />
+                    {isGeneratingSite ? 'Building...' : 'Build site'}
+                  </Button>
+                  <Button variant="outline" onClick={handleGenerateCopy} disabled={isGeneratingCopy || !data.businessName} className="h-10 rounded-2xl border-[#d9d9d6] bg-white hover:bg-[#f7f7f4] disabled:opacity-50">
+                    {isGeneratingCopy ? 'Writing...' : 'Copy only'}
+                  </Button>
+                </div>
+              </div>
+
+              <Accordion type="multiple" defaultValue={['business', 'templates']} className="space-y-3">
+                <AccordionItem value="business" className="rounded-[24px] border border-[#e4e4e1] bg-white px-4 shadow-[0_18px_55px_rgba(15,23,42,0.04)]">
+                  <AccordionTrigger className="hover:no-underline">
+                    <span className="flex items-center gap-2 text-sm font-semibold text-[#303238]"><Briefcase className="h-4 w-4" /> Project fields</span>
                   </AccordionTrigger>
-                  <AccordionContent className="pb-6 space-y-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="businessName" className="text-xs text-slate-400 uppercase tracking-wider">Business Name</Label>
-                      <Input
-                        id="businessName"
-                        name="businessName"
-                        value={data.businessName}
-                        onChange={handleInputChange}
-                        placeholder="e.g. Beniah Solutions"
-                        className="bg-slate-950 border-slate-800 focus:ring-indigo-500"
-                      />
+                  <AccordionContent className="space-y-4 pb-5">
+                    <div className="grid gap-3">
+                      <Label className="text-xs text-[#7d838d]">Business Name</Label>
+                      <Input name="businessName" value={data.businessName} onChange={handleInputChange} placeholder="e.g. Beniah Solutions" className="rounded-2xl border-[#dededb] bg-[#fbfbfa]" />
                     </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="tagline" className="text-xs text-slate-400 uppercase tracking-wider">Tagline</Label>
-                      <Input
-                        id="tagline"
-                        name="tagline"
-                        value={data.tagline}
-                        onChange={handleInputChange}
-                        placeholder="Your professional mission"
-                        className="bg-slate-950 border-slate-800"
-                      />
+                    <div className="grid gap-3">
+                      <Label className="text-xs text-[#7d838d]">Tagline</Label>
+                      <Input name="tagline" value={data.tagline} onChange={handleInputChange} placeholder="Your professional mission" className="rounded-2xl border-[#dededb] bg-[#fbfbfa]" />
                     </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="description" className="text-xs text-slate-400 uppercase tracking-wider">Description</Label>
-                      <textarea
-                        id="description"
-                        name="description"
-                        value={data.description}
-                        onChange={handleInputChange}
-                        placeholder="Describe the business, services, and value."
-                        className="min-h-24 w-full rounded-md border border-slate-800 bg-slate-950 px-3 py-2 text-sm text-slate-50 outline-none focus:ring-2 focus:ring-indigo-500"
-                      />
+                    <div className="grid gap-3">
+                      <Label className="text-xs text-[#7d838d]">Description</Label>
+                      <textarea name="description" value={data.description} onChange={handleInputChange} placeholder="Describe the business, services, and value." className="min-h-24 rounded-2xl border border-[#dededb] bg-[#fbfbfa] px-3 py-2 text-sm outline-none focus:border-[#9eb7ff] focus:ring-4 focus:ring-[#dfe8ff]" />
+                    </div>
+                    <div className="grid gap-3">
+                      <Label className="text-xs text-[#7d838d]">Contact</Label>
+                      <div className="grid gap-2">
+                        <Input name="email" value={data.email} onChange={handleInputChange} placeholder="Email" className="rounded-2xl border-[#dededb] bg-[#fbfbfa]" />
+                        <Input name="phone" value={data.phone} onChange={handleInputChange} placeholder="Phone" className="rounded-2xl border-[#dededb] bg-[#fbfbfa]" />
+                        <Input name="location" value={data.location} onChange={handleInputChange} placeholder="Location" className="rounded-2xl border-[#dededb] bg-[#fbfbfa]" />
+                      </div>
                     </div>
                   </AccordionContent>
                 </AccordionItem>
 
-                <AccordionItem value="services" className="border-slate-800 bg-slate-900/50 rounded-xl px-4 overflow-hidden">
-                  <AccordionTrigger className="hover:no-underline font-medium py-4">
-                    <div className="flex items-center gap-3">
-                      <Briefcase className="w-4 h-4 text-indigo-400" />
-                      Services & Expertise
-                    </div>
+                <AccordionItem value="services" className="rounded-[24px] border border-[#e4e4e1] bg-white px-4 shadow-[0_18px_55px_rgba(15,23,42,0.04)]">
+                  <AccordionTrigger className="hover:no-underline">
+                    <span className="flex items-center gap-2 text-sm font-semibold text-[#303238]"><PanelRight className="h-4 w-4" /> Services</span>
                   </AccordionTrigger>
-                  <AccordionContent className="pb-6 space-y-4">
+                  <AccordionContent className="space-y-4 pb-5">
                     <div className="flex gap-2">
-                      <Input
-                        placeholder="Add service..."
-                        value={newService}
-                        onChange={(e) => setNewService(e.target.value)}
-                        onKeyDown={(e) => e.key === 'Enter' && handleAddService()}
-                        className="bg-slate-950 border-slate-800"
-                      />
-                      <Button size="icon" onClick={handleAddService} className="bg-indigo-600 hover:bg-indigo-500 shrink-0">
-                        <Plus className="w-4 h-4" />
+                      <Input value={newService} onChange={(e) => setNewService(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleAddService()} placeholder="Add service..." className="rounded-2xl border-[#dededb] bg-[#fbfbfa]" />
+                      <Button size="icon" onClick={handleAddService} className="rounded-2xl bg-[#202124] text-white hover:bg-black">
+                        <CirclePlus className="h-4 w-4" />
                       </Button>
                     </div>
-                    <div className="flex flex-wrap gap-2 pt-2">
+                    <div className="flex flex-wrap gap-2">
                       {data.services.map((service, index) => (
-                        <Badge key={`${service}-${index}`} variant="secondary" className="bg-slate-800 text-slate-300 py-1 pl-3 pr-1 gap-1 border-slate-700">
+                        <Badge key={`${service}-${index}`} variant="secondary" className="rounded-full bg-[#f0f2f4] px-3 py-1 text-[#3c4043]">
                           {service}
-                          <Button variant="ghost" size="icon" onClick={() => removeService(index)} className="h-4 w-4 hover:bg-transparent">
-                            <X className="w-3 h-3" />
-                          </Button>
+                          <button type="button" onClick={() => removeService(index)} className="ml-1 rounded-full p-0.5 hover:bg-white">
+                            <X className="h-3 w-3" />
+                          </button>
                         </Badge>
                       ))}
                     </div>
                   </AccordionContent>
                 </AccordionItem>
 
-                <AccordionItem value="contact" className="border-slate-800 bg-slate-900/50 rounded-xl px-4 overflow-hidden">
-                  <AccordionTrigger className="hover:no-underline font-medium py-4">
-                    <div className="flex items-center gap-3">
-                      <Mail className="w-4 h-4 text-indigo-400" />
-                      Contact Details
-                    </div>
+                <AccordionItem value="templates" className="rounded-[24px] border border-[#e4e4e1] bg-white px-4 shadow-[0_18px_55px_rgba(15,23,42,0.04)]">
+                  <AccordionTrigger className="hover:no-underline">
+                    <span className="flex items-center gap-2 text-sm font-semibold text-[#303238]"><Layout className="h-4 w-4" /> Templates</span>
                   </AccordionTrigger>
-                  <AccordionContent className="pb-6 space-y-4">
-                    <div className="grid grid-cols-1 gap-4">
-                      <div className="space-y-2">
-                        <Label className="text-[10px] text-slate-500 uppercase tracking-widest flex items-center gap-2">
-                          <Mail className="w-3 h-3" /> Email
-                        </Label>
-                        <Input name="email" value={data.email} onChange={handleInputChange} className="bg-slate-950 border-slate-800" />
-                      </div>
-                      <div className="space-y-2">
-                        <Label className="text-[10px] text-slate-500 uppercase tracking-widest flex items-center gap-2">
-                          <Phone className="w-3 h-3" /> Phone
-                        </Label>
-                        <Input name="phone" value={data.phone} onChange={handleInputChange} className="bg-slate-950 border-slate-800" />
-                      </div>
-                      <div className="space-y-2">
-                        <Label className="text-[10px] text-slate-500 uppercase tracking-widest flex items-center gap-2">
-                          <MapPin className="w-3 h-3" /> Location
-                        </Label>
-                        <Input name="location" value={data.location} onChange={handleInputChange} className="bg-slate-950 border-slate-800" />
-                      </div>
-                    </div>
+                  <AccordionContent className="space-y-2 pb-5">
+                    {visibleTemplates.map((template) => (
+                      <button
+                        key={template.id}
+                        type="button"
+                        onClick={() => setActiveTemplate(template.id)}
+                        className={`w-full rounded-[18px] border px-4 py-3 text-left transition ${
+                          activeTemplate === template.id
+                            ? 'border-[#202124] bg-[#202124] text-white'
+                            : 'border-[#dededb] bg-[#fbfbfa] text-[#303238] hover:bg-white'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="text-sm font-semibold">{template.name}</span>
+                          {activeTemplate === template.id && <Check className="h-3.5 w-3.5" />}
+                        </div>
+                        <p className={`mt-1 text-xs ${activeTemplate === template.id ? 'text-white/70' : 'text-[#8a8f98]'}`}>{template.description}</p>
+                      </button>
+                    ))}
                   </AccordionContent>
                 </AccordionItem>
               </Accordion>
-            </TabsContent>
+            </div>
 
-            <TabsContent value="design" className="p-6 space-y-8 animate-in fade-in slide-in-from-left-4 duration-300">
-              <div className="space-y-4">
-                <Label className="text-sm font-semibold text-slate-300 flex items-center gap-2">
-                  <Layout className="w-4 h-4" /> Choose Template
-                </Label>
-                <div className="grid grid-cols-1 gap-3">
-                  {templatesWithAccess.map((template) => (
-                    <button
-                      key={template.id}
-                      onClick={() => template.enabled && setActiveTemplate(template.id)}
-                      disabled={!template.enabled}
-                      className={`relative w-full p-4 rounded-xl text-left border transition-all duration-300 group ${
-                        activeTemplate === template.id
-                          ? 'bg-indigo-600/10 border-indigo-500 ring-1 ring-indigo-500'
-                          : template.enabled
-                            ? 'bg-slate-900 border-slate-800 hover:border-slate-600'
-                            : 'bg-slate-950/70 border-slate-900 opacity-75 cursor-not-allowed'
-                      }`}
-                    >
-                      <div className="flex justify-between items-start mb-1">
-                        <span className={`font-semibold ${activeTemplate === template.id ? 'text-indigo-400' : 'text-slate-200'}`}>
-                          {template.name}
-                        </span>
-                        {!template.enabled && (
-                          <Badge variant="outline" className="border-amber-500/40 text-amber-300 text-[10px] gap-1">
-                            <Lock className="w-3 h-3" /> {template.tier}
-                          </Badge>
-                        )}
-                      </div>
-                      <p className="text-xs text-slate-500">{template.description}</p>
-                    </button>
-                  ))}
+            <div className="border-t border-[#dededb] bg-white/75 p-4">
+              <div className="mb-3 flex gap-2 overflow-x-auto pb-1">
+                {promptChips.map((chip) => (
+                  <button key={chip} type="button" onClick={() => setSitePrompt((current) => `${current}\n${chip}`)} className="shrink-0 rounded-full border border-[#d9d9d6] bg-white px-3 py-2 text-xs text-[#4b5058] shadow-sm hover:bg-[#f7f7f4]">
+                    {chip}
+                  </button>
+                ))}
+              </div>
+              <div className="rounded-[24px] border border-[#dededb] bg-white p-3 shadow-sm">
+                <textarea value={sitePrompt} onChange={(event) => setSitePrompt(event.target.value)} placeholder="Make changes, add new features, ask for anything" className="min-h-16 w-full resize-none border-none bg-transparent text-sm text-[#303238] outline-none placeholder:text-[#a0a4ac]" />
+                <div className="flex items-center justify-end gap-2">
+                  <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full text-[#69707a] hover:bg-[#f0f2f4]"><Mic className="h-4 w-4" /></Button>
+                  <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full text-[#69707a] hover:bg-[#f0f2f4]"><CirclePlus className="h-4 w-4" /></Button>
+                  <Button onClick={handleGenerateSite} disabled={isGeneratingSite} size="icon" className="h-9 w-9 rounded-full bg-[#202124] text-white hover:bg-black disabled:bg-[#d8dadd]"><Send className="h-4 w-4" /></Button>
                 </div>
               </div>
+            </div>
+          </aside>
 
-              <div className="space-y-4">
-                <Label className="text-sm font-semibold text-slate-300 flex items-center gap-2">
-                  <Sparkles className="w-4 h-4" /> AI Website Builder
-                </Label>
-                <Card className={`p-5 relative overflow-hidden group ${
-                  canUseFeature(FEATURE_KEYS.aiCopyGeneration)
-                    ? 'bg-gradient-to-br from-indigo-900/40 to-purple-900/40 border-indigo-500/30'
-                    : 'bg-slate-900/60 border-slate-800'
-                }`}
-                >
-                  <div className="relative z-10 space-y-4">
-                    <div>
-                      <h3 className="text-sm font-bold text-white mb-1 flex items-center gap-2">
-                        {!canUseFeature(FEATURE_KEYS.aiCopyGeneration) && <Lock className="w-4 h-4 text-amber-300" />}
-                        Prompt-to-Website Draft
-                      </h3>
-                      <p className="text-[11px] text-indigo-200/70 leading-relaxed">
-                        Generate structured site data from a prompt, then render it through trusted templates so export stays safe and editable.
-                      </p>
-                    </div>
-                    <textarea
-                      value={sitePrompt}
-                      onChange={(event) => setSitePrompt(event.target.value)}
-                      disabled={!canUseFeature(FEATURE_KEYS.aiCopyGeneration) || isGeneratingSite}
-                      className="min-h-28 w-full rounded-xl border border-white/10 bg-slate-950/70 px-3 py-3 text-xs text-slate-100 outline-none focus:ring-2 focus:ring-indigo-400 disabled:opacity-60"
-                    />
-                    {siteGenerationError && <p className="text-xs text-rose-300">{siteGenerationError}</p>}
-                    <div className="grid grid-cols-2 gap-2">
-                      <Button
-                        size="sm"
-                        className="bg-white text-indigo-900 hover:bg-slate-100 font-bold gap-2 text-xs h-9"
-                        onClick={handleGenerateSite}
-                        disabled={isGeneratingSite || !canUseFeature(FEATURE_KEYS.aiCopyGeneration)}
-                      >
-                        <Zap className={`w-3 h-3 fill-current ${isGeneratingSite ? 'animate-pulse' : ''}`} />
-                        {isGeneratingSite ? 'Building...' : 'Build Site'}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white text-xs h-9"
-                        onClick={handleGenerateCopy}
-                        disabled={isGeneratingCopy || !data.businessName || !canUseFeature(FEATURE_KEYS.aiCopyGeneration)}
-                      >
-                        {isGeneratingCopy ? 'Writing...' : 'Copy Only'}
-                      </Button>
-                    </div>
-                  </div>
-                  <div className="absolute -right-4 -bottom-4 w-24 h-24 bg-indigo-500/20 blur-3xl group-hover:bg-indigo-500/40 transition-colors" />
-                </Card>
+          <main className="flex min-w-0 flex-col bg-white">
+            <div className="flex h-16 items-center justify-between border-b border-[#e5e5e2] px-4">
+              <Tabs value={workspaceTab} onValueChange={(value) => setWorkspaceTab(value as WorkspaceTab)} className="w-auto">
+                <TabsList className="h-11 rounded-2xl border border-[#dededb] bg-[#f7f7f4] p-1">
+                  <TabsTrigger value="preview" className="h-9 rounded-xl px-4 text-sm data-[state=active]:bg-white data-[state=active]:shadow-sm">
+                    <Eye className="mr-2 h-4 w-4" /> Preview
+                  </TabsTrigger>
+                  <TabsTrigger value="code" className="h-9 rounded-xl px-4 text-sm data-[state=active]:bg-white data-[state=active]:shadow-sm">
+                    <Code2 className="mr-2 h-4 w-4" /> Code
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
+
+              <div className="hidden items-center rounded-2xl border border-[#dededb] bg-[#fbfbfa] p-1 shadow-sm md:flex">
+                {deviceControls.map((device) => {
+                  const Icon = device.icon;
+                  return (
+                    <button
+                      key={device.id}
+                      type="button"
+                      onClick={() => setPreviewDevice(device.id)}
+                      className={`flex h-9 items-center gap-2 rounded-xl px-3 text-xs font-medium transition ${previewDevice === device.id ? 'bg-white text-[#202124] shadow-sm' : 'text-[#8a8f98] hover:text-[#303238]'}`}
+                      title={device.label}
+                    >
+                      <Icon className="h-4 w-4" />
+                      <span className="hidden lg:inline">{device.width}</span>
+                    </button>
+                  );
+                })}
               </div>
-            </TabsContent>
-          </Tabs>
-        </div>
 
-        <div className="p-6 border-t border-slate-800 bg-slate-900/50 flex flex-col gap-3">
-          <Button
-            className="w-full h-12 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl shadow-lg shadow-indigo-600/20 transition-all active:scale-95 flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
-            onClick={downloadPortfolio}
-            disabled={!canUseFeature(FEATURE_KEYS.exportHtml)}
-          >
-            <Download className="w-5 h-5" />
-            {canUseFeature(FEATURE_KEYS.exportZip) ? 'Export Portfolio ZIP' : canUseFeature(FEATURE_KEYS.exportHtml) ? 'Export Portfolio HTML' : 'Export Locked'}
-            <ChevronRight className="w-4 h-4 opacity-50" />
-          </Button>
-          {!canUseFeature(FEATURE_KEYS.exportZip) && (
-            <p className="text-center text-[10px] text-slate-500">ZIP export is available as a Pro upgrade.</p>
-          )}
-          <div className="flex items-center justify-center gap-4 text-[10px] text-slate-600 uppercase tracking-widest font-bold">
-            <span className="flex items-center gap-1.5"><Globe className="w-3 h-3" /> Local Preview</span>
-            <span className="w-1 h-1 bg-slate-800 rounded-full" />
-            <span className="flex items-center gap-1.5"><Zap className="w-3 h-3" /> Real-time</span>
-          </div>
-        </div>
-      </aside>
+              <div className="flex items-center gap-2">
+                <Button variant="ghost" size="icon" className="h-10 w-10 rounded-2xl text-[#8a8f98] hover:bg-[#f3f3f1]"><RefreshCw className="h-4 w-4" /></Button>
+                <Button variant="ghost" size="icon" className="h-10 w-10 rounded-2xl text-[#8a8f98] hover:bg-[#f3f3f1]"><Maximize2 className="h-4 w-4" /></Button>
+                <Button onClick={downloadPortfolio} variant="outline" className="h-10 rounded-2xl border-[#d9d9d6] bg-white px-4 text-[#3c4043] hover:bg-[#f7f7f4]">
+                  <Download className="h-4 w-4" />
+                  Export
+                </Button>
+              </div>
+            </div>
 
-      <main className="flex-1 relative flex flex-col bg-[#020617] p-8">
-        <header className="mb-6 flex justify-between items-end">
-          <div>
-            <h2 className="text-2xl font-bold text-white tracking-tight">Live Preview</h2>
-            <p className="text-xs text-slate-500 mt-1 flex items-center gap-2">
-              Viewing: <span className="text-indigo-400 font-bold uppercase tracking-wider">{activeTemplateLabel}</span>
-              <span className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse" />
-            </p>
-            <p className="text-[10px] text-slate-600 mt-2 uppercase tracking-widest">
-              {isEntitlementsLoading ? 'Checking access...' : `${entitlements.tier} tier · ${entitlements.licenseStatus}`}
-              {entitlementError ? ` · ${entitlementError}` : ''}
-            </p>
-          </div>
-          <div className="flex gap-2">
-            {(['desktop', 'tablet', 'mobile'] as PreviewDevice[]).map((device) => (
-              <button
-                key={device}
-                type="button"
-                onClick={() => canUseDevicePreview && setPreviewDevice(device)}
-                disabled={!canUseDevicePreview}
-                className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-colors ${
-                  canUseDevicePreview && previewDevice === device
-                    ? 'bg-indigo-600 border-indigo-400 text-white'
-                    : 'bg-slate-900 border-slate-800 text-slate-500 hover:text-slate-300 disabled:cursor-not-allowed disabled:opacity-45'
-                }`}
-                aria-label={`${device} preview`}
-                title={canUseDevicePreview ? `${device} preview` : 'Device preview is a Pro upgrade'}
-              >
-                <div className={`border-2 border-current rounded-[2px] ${device === 'mobile' ? 'w-2 h-4' : device === 'tablet' ? 'w-3 h-4' : 'w-5 h-3'}`} />
-              </button>
-            ))}
-          </div>
-        </header>
+            <section className="min-h-0 flex-1 overflow-hidden bg-[#ffffff]">
+              {workspaceTab === 'preview' ? (
+                <div className="flex h-full items-center justify-center overflow-auto bg-[radial-gradient(circle_at_center,#f8fafc_0,#fff_58%,#f6f6f3_100%)] p-8">
+                  <div className="h-full min-h-[620px] w-full transition-all duration-300" style={{ maxWidth: activeDevice.width }}>
+                    <PortfolioPreview htmlContent={generatedHtml} />
+                  </div>
+                </div>
+              ) : (
+                <div className="flex h-full flex-col bg-[#0a0a0b] text-[#f7f7f7]">
+                  <div className="flex h-14 items-center justify-between border-b border-white/10 px-5">
+                    <div className="flex items-center gap-2 text-sm font-medium">
+                      <FileCode2 className="h-4 w-4 text-[#9fb7ff]" />
+                      index.html
+                    </div>
+                    <Button onClick={copyGeneratedCode} variant="outline" className="h-9 rounded-xl border-white/10 bg-white/5 px-3 text-xs text-white hover:bg-white/10 hover:text-white">
+                      {copiedCode ? <Check className="h-4 w-4 text-emerald-300" /> : <Copy className="h-4 w-4" />}
+                      {copiedCode ? 'Copied' : 'Copy code'}
+                    </Button>
+                  </div>
+                  <pre className="min-h-0 flex-1 overflow-auto p-6 text-[12px] leading-6 text-[#d6d9e0]">
+                    <code>{generatedHtml}</code>
+                  </pre>
+                </div>
+              )}
+            </section>
 
-        <div className={`flex-1 w-full mx-auto transition-all duration-300 ${previewWidthClass}`}>
-          <PortfolioPreview />
+            <div className="flex h-12 items-center justify-between border-t border-[#e5e5e2] bg-[#fbfbfa] px-5 text-xs text-[#8a8f98]">
+              <span>Preview mode: {activeDevice.label}</span>
+              <span>{isEntitlementsLoading ? 'Preparing workspace...' : 'Changes update instantly'}</span>
+              <span className="flex items-center gap-1"><Globe className="h-3.5 w-3.5" /> Live preview</span>
+            </div>
+          </main>
         </div>
-
-        <div className="absolute bottom-12 left-1/2 -translate-x-1/2 px-6 py-3 bg-white/5 backdrop-blur-xl border border-white/10 rounded-full flex items-center gap-6 shadow-2xl z-30">
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-400">
-            <div className="w-2 h-2 rounded-full bg-indigo-500" />
-            Vite HMR Active
-          </div>
-          <div className="w-px h-4 bg-slate-800" />
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-400">
-            <Globe className="w-3.5 h-3.5" />
-            React v19
-          </div>
-        </div>
-      </main>
+      </div>
     </div>
   );
 }
