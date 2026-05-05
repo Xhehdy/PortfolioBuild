@@ -1,73 +1,113 @@
-# React + TypeScript + Vite
+# PortfolioBuild
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+PortfolioBuild is a React, Vite, TypeScript, Tailwind CSS, and shadcn-style portfolio website builder with feature-gated upgrade paths.
 
-Currently, two official plugins are available:
+## Current client package
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+The default package is the Basic tier:
 
-## React Compiler
+- 3 portfolio templates
+- instant iframe preview
+- editable business details and services
+- downloadable HTML export
+- no AI generation
+- no ZIP export
+- no authentication
+- no saved projects
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Upgrade-ready stack
 
-## Expanding the ESLint configuration
+- React + Vite + TypeScript
+- Tailwind CSS
+- shadcn-style Radix UI components
+- Zustand state management
+- iframe website preview
+- template registry
+- Express backend for AI and license entitlements
+- Supabase-ready client setup
+- JSZip-powered advanced export path
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## Feature tiers
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+| Feature | Basic | Pro | Premium |
+| --- | --- | --- | --- |
+| Classic template | Yes | Yes | Yes |
+| Modern template | Yes | Yes | Yes |
+| Minimal template | Yes | Yes | Yes |
+| Creative premium template | No | Yes | Yes |
+| HTML export | Yes | Yes | Yes |
+| ZIP export | No | Yes | Yes |
+| AI copy generation | No | Yes | Yes |
+| Device preview controls | No | Yes | Yes |
+| Theme color controls | No | Yes | Yes |
+| Supabase Auth | No | No | Yes |
+| Saved projects | No | No | Yes |
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+## Frontend setup
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm install
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Copy `.env.example` to `.env` and adjust values only when needed.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+```bash
+VITE_API_URL=http://localhost:3001
+VITE_CLIENT_LICENSE_KEY=
+VITE_SUPABASE_URL=
+VITE_SUPABASE_ANON_KEY=
+```
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+Leaving `VITE_CLIENT_LICENSE_KEY` blank keeps the app on the Basic tier.
+
+## Backend setup
+
+```bash
+cd server
+npm install
+npm run dev
+```
+
+Copy `server/.env.example` to `server/.env`.
+
+```bash
+PORT=3001
+AI_API_KEY=
+OPENAI_API_KEY=
+AI_BASE_URL=
+AI_MODEL=gpt-3.5-turbo
+PRO_LICENSE_KEY=
+PRO_LICENSE_OWNER=Pro Client
+PREMIUM_LICENSE_KEY=
+PREMIUM_LICENSE_OWNER=Premium Client
+UPGRADE_URL=
+```
+
+## Unlocking upgrades
+
+1. Set a secure `PRO_LICENSE_KEY` or `PREMIUM_LICENSE_KEY` in `server/.env`.
+2. Put the matching key into the frontend `.env` as `VITE_CLIENT_LICENSE_KEY`.
+3. Restart both frontend and backend.
+
+The frontend asks the backend for entitlements at `/api/entitlements`, and paid backend features like AI are blocked unless the license has access.
+
+## Source handover precautions
+
+When handing over source code, frontend-only feature gates are not true security because a technical person can edit frontend code. The stronger protection in this project is:
+
+- no AI API keys in frontend code
+- real `.env` files ignored by Git
+- safe `.env.example` files for handover
+- AI generation blocked by backend license checks
+- Basic tier used by default when no valid license exists
+- upgrade keys controlled from the backend
+
+For maximum commercial protection, do not hand over production backend secrets or premium deployment credentials unless the client has paid for those features.
+
+## Build checks
+
+```bash
+npm run lint
+npm run build
 ```

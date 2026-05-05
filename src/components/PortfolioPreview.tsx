@@ -1,30 +1,22 @@
 import React, { useMemo } from 'react';
 import { usePortfolioStore } from '@/store/usePortfolioStore';
-import { ClassicTemplate } from '@/templates/ClassicTemplate';
-import { ModernTemplate } from '@/templates/ModernTemplate';
-import { MinimalTemplate } from '@/templates/MinimalTemplate';
+import { getTemplateById } from '@/templates/registry';
 import { Card } from '@/components/ui/card';
 
 const PortfolioPreview: React.FC = () => {
   const { data, activeTemplate } = usePortfolioStore();
 
   const htmlContent = useMemo(() => {
-    switch (activeTemplate) {
-      case 'modern':
-        return ModernTemplate(data);
-      case 'minimal':
-        return MinimalTemplate(data);
-      case 'classic':
-      default:
-        return ClassicTemplate(data);
-    }
+    return getTemplateById(activeTemplate).render(data);
   }, [data, activeTemplate]);
 
   return (
-    <Card className="flex-1 bg-white rounded-xl overflow-hidden shadow-2xl relative border-none">
+    <Card className="h-full flex-1 bg-white rounded-xl overflow-hidden shadow-2xl relative border-none">
       <iframe
         title="Portfolio Preview"
         srcDoc={htmlContent}
+        sandbox=""
+        referrerPolicy="no-referrer"
         className="w-full h-full border-none"
       />
     </Card>

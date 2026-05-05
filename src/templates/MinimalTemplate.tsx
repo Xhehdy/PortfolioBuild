@@ -1,48 +1,60 @@
-import type { BusinessData } from "../store/usePortfolioStore";
+import type { BusinessData } from '../store/usePortfolioStore';
+import { escapeHtml, renderServiceCards, sanitizeThemeColor } from './html';
 
 export const MinimalTemplate = (data: BusinessData) => {
+  const themeColor = sanitizeThemeColor(data.themeColor);
+  const title = escapeHtml(data.businessName, 'My Portfolio');
+  const businessName = escapeHtml(data.businessName, 'Name');
+  const tagline = escapeHtml(data.tagline, 'Tagline');
+  const description = escapeHtml(data.description, 'Share a concise story about your work.');
+  const email = escapeHtml(data.email, 'email@example.com');
+  const phone = escapeHtml(data.phone, '+234 000 000 0000');
+  const location = escapeHtml(data.location, 'Location');
+  const services = renderServiceCards(
+    data.services,
+    (service) => `<li>${service}</li>`,
+    '<li>Your service</li>',
+  );
+
   return `
     <!DOCTYPE html>
     <html lang="en">
     <head>
       <meta charset="UTF-8">
-      <title>${data.businessName || 'My Portfolio'}</title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <title>${title}</title>
       <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 4rem 2rem; background: #fff; color: #000; }
-        .container { max-width: 600px; margin: 0 auto; }
-        h1 { font-size: 1.2rem; font-weight: 600; margin-bottom: 2rem; border-bottom: 1px solid #000; padding-bottom: 0.5rem; display: inline-block; }
-        .tagline { font-size: 2.5rem; line-height: 1.1; margin-bottom: 3rem; letter-spacing: -0.02em; }
+        * { box-sizing: border-box; }
+        body { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; margin: 0; padding: 4rem 1.5rem; background: #fff; color: #000; }
+        .container { max-width: 640px; margin: 0 auto; }
+        h1 { font-size: 1.2rem; font-weight: 700; margin: 0 0 2rem; border-bottom: 1px solid #000; padding-bottom: 0.5rem; display: inline-block; }
+        .tagline { font-size: clamp(2rem, 8vw, 3rem); line-height: 1.05; margin-bottom: 3rem; letter-spacing: -0.04em; }
         .section { margin-bottom: 4rem; }
         .section-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 1rem; color: #666; }
-        ul { list-style: none; padding: 0; }
+        ul { list-style: none; padding: 0; margin: 0; }
         li { margin-bottom: 0.5rem; }
-        .contact { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.9rem; }
-        a { color: inherit; text-decoration: none; border-bottom: 1px solid ${data.themeColor}; }
+        .contact { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.95rem; }
+        .accent { border-bottom: 2px solid ${themeColor}; }
       </style>
     </head>
     <body>
       <div class="container">
-        <h1>${data.businessName || 'Name'}</h1>
-        <div class="tagline">${data.tagline || 'Tagline'}</div>
-        
+        <h1>${businessName}</h1>
+        <div class="tagline">${tagline}</div>
         <div class="section">
           <div class="section-label">Selected Works</div>
-          <ul>
-            ${data.services.map(s => `<li>${s}</li>`).join('')}
-          </ul>
+          <ul>${services}</ul>
         </div>
-
         <div class="section">
           <div class="section-label">About</div>
-          <p>${data.description}</p>
+          <p>${description}</p>
         </div>
-
         <div class="section">
           <div class="section-label">Connect</div>
-          <div class="contact">
-            <div>Email: ${data.email}</div>
-            <div>Phone: ${data.phone}</div>
-            <div>Location: ${data.location}</div>
+          <div class="contact accent">
+            <div>Email: ${email}</div>
+            <div>Phone: ${phone}</div>
+            <div>Location: ${location}</div>
           </div>
         </div>
       </div>

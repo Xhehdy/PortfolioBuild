@@ -1,4 +1,7 @@
 import { create } from 'zustand';
+import { DEFAULT_ENTITLEMENTS, featureIsEnabled, type ClientEntitlements, type FeatureKey } from '@/config/features';
+import { fetchEntitlements } from '@/lib/api';
+import type { TemplateId } from '@/templates/registry';
 
 export type BusinessData = {
   businessName: string;
@@ -14,19 +17,20 @@ export type BusinessData = {
 
 type PortfolioStore = {
   data: BusinessData;
-  activeTemplate: string;
-  featureFlags: {
-    enableProTemplates: boolean;
-    enableAIFeatures: boolean;
-    enableExport: boolean;
-  };
+  activeTemplate: TemplateId;
+  entitlements: ClientEntitlements;
+  isEntitlementsLoading: boolean;
+  entitlementError: string | null;
   updateData: (newData: Partial<BusinessData>) => void;
+  replaceServices: (services: string[]) => void;
   addService: (service: string) => void;
   removeService: (index: number) => void;
-  setActiveTemplate: (templateId: string) => void;
+  setActiveTemplate: (templateId: TemplateId) => void;
+  loadEntitlements: () => Promise<void>;
+  canUseFeature: (feature: FeatureKey) => boolean;
 };
 
-export const usePortfolioStore = create<PortfolioStore>((set) => ({
+export const usePortfolioStore = create<PortfolioStore>((set, get) => ({
   data: {
     businessName: '',
     tagline: '',
@@ -39,12 +43,13 @@ export const usePortfolioStore = create<PortfolioStore>((set) => ({
     themeColor: '#6366f1',
   },
   activeTemplate: 'classic',
-  featureFlags: {
-    enableProTemplates: import.meta.env.VITE_ENABLE_PRO_TEMPLATES === 'true',
-    enableAIFeatures: import.meta.env.VITE_ENABLE_AI_FEATURES === 'true',
-    enableExport: import.meta.env.VITE_ENABLE_EXPORT === 'true',
-  },
+  entitlements: DEFAULT_ENTITLEMENTS,
+  isEntitlementsLoading: false,
+  entitlementError: null,
   updateData: (newData) => set((state) => ({ data: { ...state.data, ...newData } })),
+  replaceServices: (services) => set((state) => ({
+    data: { ...state.data, services },
+  })),
   addService: (service) => set((state) => ({ 
     data: { ...state.data, services: [...state.data.services, service] } 
   })),
@@ -52,4 +57,19 @@ export const usePortfolioStore = create<PortfolioStore>((set) => ({
     data: { ...state.data, services: state.data.services.filter((_, i) => i !== index) } 
   })),
   setActiveTemplate: (templateId) => set({ activeTemplate: templateId }),
+  loadEntitlements: async () => {
+    set({ isEntitlementsLoading: true, entitlementError: null });
+
+    try {
+      const entitlements = await fetchEntitlements();
+      set({ entitlements, isEntitlementsLoading: false });
+    } catch (error) {
+      set({
+        entitlements: DEFAULT_ENTITLEMENTS,
+        isEntitlementsLoading: false,
+        entitlementError: error instanceof Error ? error.message : 'Unable to load feature access',
+      });
+    }
+  },
+  canUseFeature: (feature) => featureIsEnabled(get().entitlements, feature),
 }));
