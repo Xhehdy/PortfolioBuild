@@ -185,7 +185,7 @@ function App() {
   const [isWorkspaceFullscreen, setIsWorkspaceFullscreen] = useState(false);
 
   const canUseFeature = (feature: FeatureKey) => featureIsEnabled(entitlements, feature);
-  const sharedProjectFromUrl = useMemo(() => extractSharePayload(), []);
+  const [sharedProjectFromUrl, setSharedProjectFromUrl] = useState(() => extractSharePayload());
   const templatesWithAccess = useMemo(() => (
     portfolioTemplates.map((template) => ({
       ...template,
@@ -209,6 +209,13 @@ function App() {
   useEffect(() => {
     loadEntitlements();
   }, [loadEntitlements]);
+
+  useEffect(() => {
+    const syncSharePayload = () => setSharedProjectFromUrl(extractSharePayload());
+
+    window.addEventListener('hashchange', syncSharePayload);
+    return () => window.removeEventListener('hashchange', syncSharePayload);
+  }, []);
 
   useEffect(() => {
     const shareProject = sharedProjectFromUrl;
@@ -284,8 +291,8 @@ function App() {
     if (navigator.share) {
       try {
         await navigator.share({
-          title: 'PortfolioBuild Studio',
-          text: 'Preview this portfolio website.',
+          title: `${data.businessName || 'Portfolio'} website`,
+          text: 'View this portfolio website.',
           url: shareUrl,
         });
         return;
@@ -669,8 +676,8 @@ function App() {
             <aside className="h-full w-[390px] border-l border-[#d6d7d2] bg-[#fbfbfa] p-5 shadow-[0_20px_70px_rgba(15,23,42,0.18)]" onClick={(event) => event.stopPropagation()}>
               <div className="mb-6 flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-bold text-[#24262c]">{drawerMode === 'share' ? 'Share project' : 'Workspace settings'}</p>
-                  <p className="mt-1 text-xs font-medium text-[#747982]">{drawerMode === 'share' ? 'Copy the preview link or export the site.' : 'Adjust the current project style.'}</p>
+                  <p className="text-sm font-bold text-[#24262c]">{drawerMode === 'share' ? 'Share website' : 'Workspace settings'}</p>
+                  <p className="mt-1 text-xs font-medium text-[#747982]">{drawerMode === 'share' ? 'Copy the visitor-facing website link or export the site.' : 'Adjust the current project style.'}</p>
                 </div>
                 <Button variant="ghost" size="icon" onClick={() => setDrawerMode(null)} className="rounded-2xl"><X className="h-4 w-4" /></Button>
               </div>
@@ -678,7 +685,7 @@ function App() {
               {drawerMode === 'share' ? (
                 <div className="space-y-4">
                   <div className="rounded-[24px] border border-[#d6d7d2] bg-white p-4">
-                    <Label className="text-xs font-semibold text-[#68707a]">Public website link</Label>
+                    <Label className="text-xs font-semibold text-[#68707a]">Visitor website link</Label>
                     <div className="mt-3 flex gap-2">
                       <Input readOnly value={shareUrl} className="rounded-2xl border-[#d6d7d2] bg-[#fbfbfa] text-xs" />
                       <Button onClick={copyShareLink} className="rounded-2xl bg-[#202124] text-white hover:bg-black">

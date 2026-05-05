@@ -1,6 +1,6 @@
 # PortfolioBuild
 
-PortfolioBuild is a React, Vite, TypeScript, Tailwind CSS, and shadcn-style portfolio website builder with feature-gated upgrade paths.
+PortfolioBuild is a React, Vite, TypeScript, Tailwind CSS, and shadcn-style portfolio website builder designed for polished portfolio creation and future expansion.
 
 ## Current client package
 
