@@ -54,6 +54,7 @@ type SharePayload = {
 
 const DEFAULT_SITE_PROMPT = 'Build a portfolio website for a makeup artist in Lagos with a polished, clean, trustworthy style.';
 const PUBLIC_SHARE_ORIGIN = import.meta.env.VITE_PUBLIC_SHARE_ORIGIN || '';
+const WEBSITE_SHARE_PATH = '/website';
 
 const deviceControls: Array<{ id: PreviewDevice; label: string; width: string; icon: typeof Monitor }> = [
   { id: 'desktop', label: 'Laptop', width: '1180px', icon: Monitor },
@@ -201,7 +202,7 @@ function App() {
     const origin = (PUBLIC_SHARE_ORIGIN || window.location.origin).replace(/\/$/, '');
     const payload = encodeSharePayload({ data, activeTemplate });
 
-    return `${origin}${window.location.pathname}#site=${payload}`;
+    return `${origin}${WEBSITE_SHARE_PATH}#site=${payload}`;
   }, [activeTemplate, data]);
   const isLocalShareLink = /\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0)(:|\/)/.test(shareUrl);
   const isShareView = sharedProjectFromUrl?.mode === 'site';
