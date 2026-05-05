@@ -22,6 +22,7 @@ The default package is the Basic tier:
 - shadcn-style Radix UI components
 - Zustand state management
 - iframe website preview
+- public website share links after deployment
 - template registry
 - Express backend for AI and license entitlements
 - Supabase-ready client setup
@@ -57,9 +58,12 @@ VITE_API_URL=http://localhost:3001
 VITE_CLIENT_LICENSE_KEY=
 VITE_SUPABASE_URL=
 VITE_SUPABASE_ANON_KEY=
+VITE_PUBLIC_SHARE_ORIGIN=
 ```
 
 Leaving `VITE_CLIENT_LICENSE_KEY` blank keeps the app on the Basic tier.
+
+Set `VITE_PUBLIC_SHARE_ORIGIN` to the deployed app URL when you want the Share button to generate public website links instead of localhost links.
 
 ## Backend setup
 
