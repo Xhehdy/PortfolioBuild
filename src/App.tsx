@@ -186,6 +186,7 @@ function App() {
   const [isWorkspaceFullscreen, setIsWorkspaceFullscreen] = useState(false);
 
   const canUseFeature = (feature: FeatureKey) => featureIsEnabled(entitlements, feature);
+  const aiEnabled = canUseFeature(FEATURE_KEYS.aiCopyGeneration);
   const [sharedProjectFromUrl, setSharedProjectFromUrl] = useState(() => extractSharePayload());
   const templatesWithAccess = useMemo(() => (
     portfolioTemplates.map((template) => ({
@@ -414,10 +415,12 @@ function App() {
           </div>
 
           <div className="flex items-center justify-end gap-2">
-            <Button variant="ghost" onClick={handleGenerateSite} className="hidden h-10 rounded-2xl px-3 text-[#343840] hover:bg-[#efefec] lg:inline-flex">
-              <RefreshCw className="h-4 w-4" />
-              Remix
-            </Button>
+            {aiEnabled && (
+              <Button variant="ghost" onClick={handleGenerateSite} className="hidden h-10 rounded-2xl px-3 text-[#343840] hover:bg-[#efefec] lg:inline-flex">
+                <RefreshCw className="h-4 w-4" />
+                Remix
+              </Button>
+            )}
             <Button variant="outline" onClick={openShare} className="h-10 rounded-2xl border-[#cfd0cb] bg-white px-4 text-[#303238] shadow-sm hover:bg-[#f7f7f4]">
               <Share2 className="h-4 w-4" />
               Share
@@ -440,64 +443,77 @@ function App() {
                   <Sparkles className="h-5 w-5" />
                 </div>
                 <div>
-                  <p className="text-sm font-bold text-[#303238]">Builder Assistant</p>
-                  <p className="text-xs font-medium text-[#7d838d]">Chat, edit fields, then export</p>
+                  <p className="text-sm font-bold text-[#303238]">{aiEnabled ? 'Builder Assistant' : 'Project Editor'}</p>
+                  <p className="text-xs font-medium text-[#7d838d]">{aiEnabled ? 'Chat, edit fields, then export' : 'Edit fields, preview, then export'}</p>
                 </div>
               </div>
-              <Button variant="ghost" onClick={handleGenerateSite} size="icon" className="h-9 w-9 rounded-xl hover:bg-[#efefec]">
-                <CirclePlus className="h-4 w-4" />
-              </Button>
+              {aiEnabled && (
+                <Button variant="ghost" onClick={handleGenerateSite} size="icon" className="h-9 w-9 rounded-xl hover:bg-[#efefec]">
+                  <CirclePlus className="h-4 w-4" />
+                </Button>
+              )}
             </div>
 
             <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
-              <div className="space-y-3">
-                <div className="max-w-[88%] rounded-[26px] border border-[#e1e2dd] bg-white p-5 shadow-[0_18px_55px_rgba(15,23,42,0.05)]">
-                  <div className="mb-4 flex items-center gap-2 text-xs font-semibold text-[#68707a]">
-                    <BadgeCheck className="h-4 w-4 text-[#3b6ff6]" />
-                    Studio draft · Live workspace
-                  </div>
-                  <div className="space-y-4 text-[15px] leading-7 text-[#30343a]">
-                    <p>I can draft a portfolio website from your prompt, then you can edit the content and inspect the final HTML.</p>
-                    <ol className="list-decimal space-y-3 pl-5">
-                      <li><strong>Preview:</strong> see the site in an isolated canvas.</li>
-                      <li><strong>Code:</strong> inspect or copy the exported HTML.</li>
-                      <li><strong>Resize:</strong> switch laptop, tablet, and phone widths.</li>
-                    </ol>
-                  </div>
-                </div>
+              {aiEnabled ? (
+                <>
+                  <div className="space-y-3">
+                    <div className="max-w-[88%] rounded-[26px] border border-[#e1e2dd] bg-white p-5 shadow-[0_18px_55px_rgba(15,23,42,0.05)]">
+                      <div className="mb-4 flex items-center gap-2 text-xs font-semibold text-[#68707a]">
+                        <BadgeCheck className="h-4 w-4 text-[#3b6ff6]" />
+                        Studio draft · Live workspace
+                      </div>
+                      <div className="space-y-4 text-[15px] leading-7 text-[#30343a]">
+                        <p>I can draft a portfolio website from your prompt, then you can edit the content and inspect the final HTML.</p>
+                        <ol className="list-decimal space-y-3 pl-5">
+                          <li><strong>Preview:</strong> see the site in an isolated canvas.</li>
+                          <li><strong>Code:</strong> inspect or copy the exported HTML.</li>
+                          <li><strong>Resize:</strong> switch laptop, tablet, and phone widths.</li>
+                        </ol>
+                      </div>
+                    </div>
 
-                <div className="ml-auto max-w-[86%] rounded-[24px] bg-[#202124] p-4 text-sm leading-6 text-white shadow-[0_16px_45px_rgba(15,23,42,0.18)]">
-                  {sitePrompt}
-                </div>
-              </div>
-
-              <div className="rounded-[26px] border border-[#e1e2dd] bg-white p-4 shadow-[0_18px_55px_rgba(15,23,42,0.04)]">
-                <div className="mb-3 flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-bold text-[#303238]">Prompt-to-website</p>
-                    <p className="text-xs font-medium text-[#7d838d]">Describe the website and generate a clean first draft</p>
+                    <div className="ml-auto max-w-[86%] rounded-[24px] bg-[#202124] p-4 text-sm leading-6 text-white shadow-[0_16px_45px_rgba(15,23,42,0.18)]">
+                      {sitePrompt}
+                    </div>
                   </div>
-                  <Badge variant="outline" className="rounded-full border-emerald-200 bg-emerald-50 text-emerald-700">
-                    <Sparkles className="mr-1 h-3 w-3" /> Studio
-                  </Badge>
+
+                  <div className="rounded-[26px] border border-[#e1e2dd] bg-white p-4 shadow-[0_18px_55px_rgba(15,23,42,0.04)]">
+                    <div className="mb-3 flex items-center justify-between">
+                      <div>
+                        <p className="text-sm font-bold text-[#303238]">Prompt-to-website</p>
+                        <p className="text-xs font-medium text-[#7d838d]">Describe the website and generate a clean first draft</p>
+                      </div>
+                      <Badge variant="outline" className="rounded-full border-emerald-200 bg-emerald-50 text-emerald-700">
+                        <Sparkles className="mr-1 h-3 w-3" /> Studio
+                      </Badge>
+                    </div>
+                    <textarea
+                      value={sitePrompt}
+                      onChange={(event) => setSitePrompt(event.target.value)}
+                      disabled={isGeneratingSite}
+                      className="min-h-28 w-full resize-none rounded-[20px] border border-[#d6d7d2] bg-[#fbfbfa] px-4 py-3 text-sm text-[#303238] outline-none transition placeholder:text-[#8d929a] focus:border-[#8ba7ff] focus:ring-4 focus:ring-[#dfe8ff] disabled:opacity-65"
+                    />
+                    {siteGenerationError && <p className="mt-3 text-xs font-medium text-rose-600">{siteGenerationError}</p>}
+                    <div className="mt-4 grid grid-cols-2 gap-2">
+                      <Button onClick={handleGenerateSite} disabled={isGeneratingSite} className="h-10 rounded-2xl bg-[#202124] text-white hover:bg-black disabled:opacity-50">
+                        <Wand2 className={`h-4 w-4 ${isGeneratingSite ? 'animate-pulse' : ''}`} />
+                        {isGeneratingSite ? 'Building...' : 'Build site'}
+                      </Button>
+                      <Button variant="outline" onClick={handleGenerateCopy} disabled={isGeneratingCopy || !data.businessName} className="h-10 rounded-2xl border-[#cfd0cb] bg-white hover:bg-[#f7f7f4] disabled:opacity-50">
+                        {isGeneratingCopy ? 'Writing...' : 'Copy only'}
+                      </Button>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div className="rounded-[26px] border border-[#e1e2dd] bg-white p-4 shadow-[0_18px_55px_rgba(15,23,42,0.04)]">
+                  <p className="text-sm font-bold text-[#303238]">Manual workspace</p>
+                  <p className="mt-2 text-sm leading-6 text-[#5e6470]">
+                    AI drafting is not available on this plan. Fill in the project fields below, adjust the template, preview the result, and export when you are ready.
+                  </p>
                 </div>
-                <textarea
-                  value={sitePrompt}
-                  onChange={(event) => setSitePrompt(event.target.value)}
-                  disabled={isGeneratingSite}
-                  className="min-h-28 w-full resize-none rounded-[20px] border border-[#d6d7d2] bg-[#fbfbfa] px-4 py-3 text-sm text-[#303238] outline-none transition placeholder:text-[#8d929a] focus:border-[#8ba7ff] focus:ring-4 focus:ring-[#dfe8ff] disabled:opacity-65"
-                />
-                {siteGenerationError && <p className="mt-3 text-xs font-medium text-rose-600">{siteGenerationError}</p>}
-                <div className="mt-4 grid grid-cols-2 gap-2">
-                  <Button onClick={handleGenerateSite} disabled={isGeneratingSite} className="h-10 rounded-2xl bg-[#202124] text-white hover:bg-black disabled:opacity-50">
-                    <Wand2 className={`h-4 w-4 ${isGeneratingSite ? 'animate-pulse' : ''}`} />
-                    {isGeneratingSite ? 'Building...' : 'Build site'}
-                  </Button>
-                  <Button variant="outline" onClick={handleGenerateCopy} disabled={isGeneratingCopy || !data.businessName} className="h-10 rounded-2xl border-[#cfd0cb] bg-white hover:bg-[#f7f7f4] disabled:opacity-50">
-                    {isGeneratingCopy ? 'Writing...' : 'Copy only'}
-                  </Button>
-                </div>
-              </div>
+              )}
 
               <Accordion type="multiple" defaultValue={['business', 'templates']} className="space-y-3">
                 <AccordionItem value="business" className="rounded-[24px] border border-[#e1e2dd] bg-white px-4 shadow-[0_18px_55px_rgba(15,23,42,0.04)]">
@@ -580,16 +596,18 @@ function App() {
               </Accordion>
             </div>
 
-            <div className="border-t border-[#d9dad5] bg-white/85 p-4">
-              <div className="rounded-[24px] border border-[#d6d7d2] bg-white p-3 shadow-sm">
-                <textarea value={sitePrompt} onChange={(event) => setSitePrompt(event.target.value)} placeholder="Make changes, add new features, ask for anything" className="min-h-16 w-full resize-none border-none bg-transparent text-sm text-[#303238] outline-none placeholder:text-[#8d929a]" />
-                <div className="flex items-center justify-end gap-2">
-                  <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full text-[#5f6670] hover:bg-[#f0f2f4]"><Mic className="h-4 w-4" /></Button>
-                  <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full text-[#5f6670] hover:bg-[#f0f2f4]"><CirclePlus className="h-4 w-4" /></Button>
-                  <Button onClick={handleGenerateSite} disabled={isGeneratingSite} size="icon" className="h-9 w-9 rounded-full bg-[#202124] text-white hover:bg-black disabled:bg-[#d8dadd]"><Send className="h-4 w-4" /></Button>
+            {aiEnabled && (
+              <div className="border-t border-[#d9dad5] bg-white/85 p-4">
+                <div className="rounded-[24px] border border-[#d6d7d2] bg-white p-3 shadow-sm">
+                  <textarea value={sitePrompt} onChange={(event) => setSitePrompt(event.target.value)} placeholder="Make changes, add new features, ask for anything" className="min-h-16 w-full resize-none border-none bg-transparent text-sm text-[#303238] outline-none placeholder:text-[#8d929a]" />
+                  <div className="flex items-center justify-end gap-2">
+                    <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full text-[#5f6670] hover:bg-[#f0f2f4]"><Mic className="h-4 w-4" /></Button>
+                    <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full text-[#5f6670] hover:bg-[#f0f2f4]"><CirclePlus className="h-4 w-4" /></Button>
+                    <Button onClick={handleGenerateSite} disabled={isGeneratingSite} size="icon" className="h-9 w-9 rounded-full bg-[#202124] text-white hover:bg-black disabled:bg-[#d8dadd]"><Send className="h-4 w-4" /></Button>
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
           </aside>
 
           <main className={`flex min-w-0 flex-col bg-white ${isWorkspaceFullscreen ? 'fixed inset-4 z-50 rounded-[32px] border border-[#d6d7d2] shadow-[0_30px_100px_rgba(0,0,0,0.22)]' : ''}`}>
